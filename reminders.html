@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediRemind – Reminders</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="toastContainer"></div>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-row"><span class="logo-icon">💊</span><div><h2>MediRemind</h2><span>Medicine Reminder</span></div></div>
+    </div>
+    <nav>
+      <div class="nav-section">Main</div>
+      <a href="dashboard.html"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+      <a href="medicines.html"><span class="nav-icon">💊</span><span>My Medicines</span></a>
+      <a href="reminders.html"><span class="nav-icon">⏰</span><span>Reminders</span><span class="badge-count" id="reminderBadge" style="display:none">0</span></a>
+      <a href="history.html"><span class="nav-icon">📋</span><span>History</span></a>
+      <div class="nav-section">Account</div>
+      <a href="profile.html"><span class="nav-icon">👤</span><span>Profile</span></a>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-row">
+        <div class="avatar-sm" id="sidebarInitials">?</div>
+        <div class="user-info"><div class="name" id="sidebarName">–</div><div class="role" id="sidebarRole">–</div></div>
+        <button class="logout-btn" id="logoutBtn" title="Logout">🚪</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar">
+      <div class="topbar-left"><h1>⏰ Reminders</h1><p>Active alerts, snooze controls, and today's full schedule</p></div>
+      <div class="topbar-right">
+        <div class="clock-display">🕐 <span id="liveClock"></span></div>
+        <button class="btn btn-ghost btn-sm" onclick="renderAll()">🔄 Refresh</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-header"><h3>🚨 Active Alerts</h3><span id="alertCount" class="badge badge-green">0 pending</span></div>
+      <div id="activeAlerts"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-header"><h3>💤 Snooze Settings</h3></div>
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+        <span style="font-size:0.88rem;color:var(--muted)">Snooze duration:</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-primary btn-sm snooze-opt" data-min="5" onclick="setSnoozeDur(5,this)">5 min</button>
+          <button class="btn btn-ghost btn-sm snooze-opt" data-min="10" onclick="setSnoozeDur(10,this)">10 min</button>
+          <button class="btn btn-ghost btn-sm snooze-opt" data-min="15" onclick="setSnoozeDur(15,this)">15 min</button>
+          <button class="btn btn-ghost btn-sm snooze-opt" data-min="30" onclick="setSnoozeDur(30,this)">30 min</button>
+        </div>
+        <span style="font-size:0.82rem;color:var(--muted)">Selected: <strong id="snoozeDurLabel">5 min</strong></span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><h3>📅 Full Day Schedule</h3><span style="font-size:0.8rem;color:var(--muted)" id="fullSchedDate"></span></div>
+        <div id="fullSchedule"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>📊 Today's Summary</h3></div>
+        <div id="todaySummary"></div>
+        <div style="margin-top:20px">
+          <div class="card-header" style="margin-bottom:12px"><h3>⚠️ Low Stock Alerts</h3></div>
+          <div id="stockAlerts"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3>✅ Mark Doses for Today</h3><span style="font-size:0.8rem;color:var(--muted)">Manually update dose status</span></div>
+      <div id="manualDoses"></div>
+    </div>
+  </main>
+</div>
+
+<script src="app.js"></script>
+<script>
+requireAuth();
+
+let snoozeDur = 5;
+let _schedule = [];
+let _meds = [];
+
+document.getElementById('fullSchedDate').textContent = fmtDate(todayStr());
+
+function setSnoozeDur(min, btn) {
+  snoozeDur = min;
+  document.querySelectorAll('.snooze-opt').forEach(b => { b.className = 'btn btn-ghost btn-sm snooze-opt'; });
+  btn.className = 'btn btn-primary btn-sm snooze-opt';
+  document.getElementById('snoozeDurLabel').textContent = min + ' min';
+}
+
+async function renderAll() {
+  try {
+    const [meds, logRows] = await Promise.all([getMedicines(), getLog(todayStr())]);
+    _meds = meds;
+    _schedule = buildTodaySchedule(meds, logRows);
+    renderActiveAlerts();
+    renderFullSchedule();
+    renderTodaySummary();
+    renderStockAlerts();
+    renderManualDoses();
+  } catch (e) { if (e.message.includes('token')) logout(); }
+}
+
+function renderActiveAlerts() {
+  const due = getDueFromSchedule(_schedule);
+  const el = document.getElementById('activeAlerts');
+  document.getElementById('alertCount').textContent = due.length + ' pending';
+  document.getElementById('alertCount').className = 'badge ' + (due.length > 0 ? 'badge-red' : 'badge-green');
+
+  if (due.length === 0) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">✅</div><p>All clear! No pending reminders right now.</p></div>';
+    return;
+  }
+  el.innerHTML = due.map(({ med, time, key, overdue }) => `
+    <div class="reminder-alert ${overdue ? 'overdue' : ''}" style="margin-bottom:12px">
+      <span class="alert-icon" style="font-size:2.5rem">${overdue ? '🚨' : '⏰'}</span>
+      <div class="alert-body">
+        <div class="alert-med" style="font-size:1.1rem">${med.name}</div>
+        <div class="alert-info">${med.dosage} · ${med.type || 'Tablet'} · ${fmtTime(time)}</div>
+        <div class="alert-info">🍽️ ${med.food || 'Any time'} ${med.notes ? '· 📝 ' + med.notes : ''}</div>
+        ${overdue ? '<div style="color:var(--danger);font-size:0.82rem;font-weight:700;margin-top:4px">⚠️ This dose is overdue!</div>' : ''}
+      </div>
+      <div class="alert-actions" style="flex-direction:column;gap:8px">
+        <button class="btn btn-accent btn-sm" onclick="markDose('${med.id}','${time}','${key}','taken')">✅ Taken</button>
+        <button class="btn btn-warning btn-sm" onclick="doSnooze('${key}')">💤 Snooze ${snoozeDur}m</button>
+        <button class="btn btn-danger btn-sm" onclick="markDose('${med.id}','${time}','${key}','missed')">❌ Missed</button>
+      </div>
+    </div>`).join('');
+
+  if (due.some(d => d.overdue)) playBeep(2);
+}
+
+function renderFullSchedule() {
+  const el = document.getElementById('fullSchedule');
+  if (_schedule.length === 0) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">💊</div><p>No medicines scheduled today.</p></div>';
+    return;
+  }
+  el.innerHTML = '<div class="timeline">' + _schedule.map(s => `
+    <div class="tl-item ${s.status}">
+      <div class="tl-time">${fmtTime(s.time)}</div>
+      <div class="tl-content" style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div><div class="tl-med">${s.med.name}</div><div class="tl-dose">${s.med.dosage} · ${s.med.type || 'Tablet'}</div></div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="badge ${s.status === 'taken' ? 'badge-green' : s.status === 'missed' ? 'badge-red' : 'badge-orange'}">${s.status}</span>
+          ${s.status !== 'taken' ? `<button class="btn btn-accent btn-xs" onclick="quickMark('${s.med.id}','${s.time}')">✅</button>` : ''}
+        </div>
+      </div>
+    </div>`).join('') + '</div>';
+}
+
+function renderTodaySummary() {
+  const taken = _schedule.filter(s => s.status === 'taken').length;
+  const missed = _schedule.filter(s => s.status === 'missed').length;
+  const upcoming = _schedule.filter(s => s.status === 'upcoming').length;
+  const total = _schedule.length;
+  const pct = total > 0 ? Math.round(taken / total * 100) : 0;
+  document.getElementById('todaySummary').innerHTML = `
+    <div style="text-align:center;margin-bottom:16px">
+      <div style="font-size:3rem;font-weight:800;color:${pct >= 80 ? 'var(--accent)' : pct >= 50 ? 'var(--warning)' : 'var(--danger)'}">${pct}%</div>
+      <div style="font-size:0.85rem;color:var(--muted)">Today's Adherence</div>
+    </div>
+    <div class="progress-bar" style="height:12px;margin-bottom:16px">
+      <div class="progress-fill ${pct >= 80 ? 'pf-green' : pct >= 50 ? 'pf-orange' : 'pf-red'}" style="width:${pct}%"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center">
+      <div style="background:var(--accent-light);border-radius:10px;padding:12px"><div style="font-size:1.5rem;font-weight:800;color:var(--accent)">${taken}</div><div style="font-size:0.75rem;color:var(--muted)">Taken</div></div>
+      <div style="background:var(--danger-light);border-radius:10px;padding:12px"><div style="font-size:1.5rem;font-weight:800;color:var(--danger)">${missed}</div><div style="font-size:0.75rem;color:var(--muted)">Missed</div></div>
+      <div style="background:var(--warning-light);border-radius:10px;padding:12px"><div style="font-size:1.5rem;font-weight:800;color:var(--warning)">${upcoming}</div><div style="font-size:0.75rem;color:var(--muted)">Upcoming</div></div>
+    </div>`;
+}
+
+function renderStockAlerts() {
+  const low = _meds.filter(m => m.status === 'active' && m.stock && m.refill && parseInt(m.stock) <= parseInt(m.refill));
+  const el = document.getElementById('stockAlerts');
+  el.innerHTML = low.length === 0
+    ? '<div style="color:var(--accent);font-size:0.88rem;font-weight:600">✅ All medicines have sufficient stock.</div>'
+    : low.map(m => `
+        <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--danger-light);border-radius:10px;margin-bottom:8px">
+          <span style="font-size:1.2rem">📦</span>
+          <div style="flex:1"><div style="font-weight:700;font-size:0.88rem">${m.name}</div><div style="font-size:0.78rem;color:var(--danger)">Only ${m.stock} pills left!</div></div>
+          <button class="btn btn-danger btn-xs" onclick="refillStock('${m.id}')">Refill</button>
+        </div>`).join('');
+}
+
+function renderManualDoses() {
+  const el = document.getElementById('manualDoses');
+  if (_schedule.length === 0) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">💊</div><p>No doses scheduled today.</p></div>'; return; }
+  el.innerHTML = '<table><thead><tr><th>Medicine</th><th>Dosage</th><th>Time</th><th>Instructions</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+    _schedule.map(s => `
+      <tr>
+        <td><strong>${s.med.name}</strong></td>
+        <td>${s.med.dosage}</td>
+        <td>${fmtTime(s.time)}</td>
+        <td>${s.med.food || 'Any time'}</td>
+        <td><span class="badge ${s.status === 'taken' ? 'badge-green' : s.status === 'missed' ? 'badge-red' : 'badge-orange'}">${s.status}</span></td>
+        <td>
+          <div style="display:flex;gap:6px">
+            ${s.status !== 'taken' ? `<button class="btn btn-accent btn-xs" onclick="quickMark('${s.med.id}','${s.time}')">✅ Taken</button>` : ''}
+            ${s.status !== 'missed' && s.status !== 'taken' ? `<button class="btn btn-danger btn-xs" onclick="markMissed('${s.med.id}','${s.time}')">❌ Missed</button>` : ''}
+            ${s.status === 'taken' ? '<span style="color:var(--accent);font-size:0.82rem;font-weight:600">✅ Done</span>' : ''}
+          </div>
+        </td>
+      </tr>`).join('') + '</tbody></table>';
+}
+
+async function markDose(medId, time, key, status) {
+  await logDose(medId, time, status);
+  if (status === 'taken') { clearSnooze(key); playBeep(1); }
+  const name = _meds.find(m => m.id === medId)?.name || '';
+  showToast(status === 'taken' ? '✅ Dose Taken' : '❌ Marked Missed', name + ' at ' + fmtTime(time), status === 'taken' ? 'success' : 'danger');
+  await renderAll();
+}
+
+function doSnooze(key) {
+  setSnooze(key, minutesSinceMidnight(nowHHMM()) + snoozeDur);
+  showToast('💤 Snoozed', 'Reminder snoozed for ' + snoozeDur + ' minutes.', 'info');
+  renderActiveAlerts();
+}
+
+async function quickMark(medId, time) {
+  await logDose(medId, time, 'taken');
+  playBeep(1);
+  showToast('✅ Taken', _meds.find(m => m.id === medId)?.name, 'success');
+  await renderAll();
+}
+
+async function markMissed(medId, time) {
+  await logDose(medId, time, 'missed');
+  await renderAll();
+}
+
+async function refillStock(id) {
+  const qty = prompt('Enter new stock quantity:');
+  if (!qty || isNaN(qty)) return;
+  await updateMedicine(id, { stock: parseInt(qty) });
+  showToast('📦 Stock Updated', 'Medicine stock refilled.', 'success');
+  await renderAll();
+}
+
+renderAll();
+setInterval(renderAll, 30000);
+</script>
+</body>
+</html>

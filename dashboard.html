@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediRemind – Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div id="toastContainer"></div>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-row"><span class="logo-icon">💊</span><div><h2>MediRemind</h2><span>Medicine Reminder</span></div></div>
+    </div>
+    <nav>
+      <div class="nav-section">Main</div>
+      <a href="dashboard.html"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+      <a href="medicines.html"><span class="nav-icon">💊</span><span>My Medicines</span></a>
+      <a href="reminders.html"><span class="nav-icon">⏰</span><span>Reminders</span><span class="badge-count" id="reminderBadge" style="display:none">0</span></a>
+      <a href="history.html"><span class="nav-icon">📋</span><span>History</span></a>
+      <div class="nav-section">Account</div>
+      <a href="profile.html"><span class="nav-icon">👤</span><span>Profile</span></a>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-row">
+        <div class="avatar-sm" id="sidebarInitials">?</div>
+        <div class="user-info"><div class="name" id="sidebarName">–</div><div class="role" id="sidebarRole">–</div></div>
+        <button class="logout-btn" id="logoutBtn" title="Logout">🚪</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar">
+      <div class="topbar-left">
+        <h1 id="greeting">Loading...</h1>
+        <p id="todayDate"></p>
+      </div>
+      <div class="topbar-right">
+        <div class="clock-display">🕐 <span id="liveClock"></span></div>
+        <a href="medicines.html" class="btn btn-primary btn-sm">+ Add Medicine</a>
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <div class="stat-card"><div class="stat-icon si-blue">💊</div><div class="stat-info"><div class="val" id="statTotal">–</div><div class="lbl">Active Medicines</div><div class="sub" id="statPaused"></div></div></div>
+      <div class="stat-card"><div class="stat-icon si-green">✅</div><div class="stat-info"><div class="val" id="statTaken">–</div><div class="lbl">Taken Today</div><div class="sub sub-green" id="statTakenSub"></div></div></div>
+      <div class="stat-card"><div class="stat-icon si-red">⚠️</div><div class="stat-info"><div class="val" id="statMissed">–</div><div class="lbl">Missed Today</div><div class="sub sub-red" id="statMissedSub"></div></div></div>
+      <div class="stat-card"><div class="stat-icon si-purple">📊</div><div class="stat-info"><div class="val" id="statAdherence">–</div><div class="lbl">7-Day Adherence</div><div class="sub" id="statAdherenceSub"></div></div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><h3>🚨 Due Now / Overdue</h3><a href="reminders.html" class="btn btn-ghost btn-sm">View All</a></div>
+        <div id="dueNowList"><div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>📅 Today's Schedule</h3><span id="scheduleDate" style="font-size:0.8rem;color:var(--muted)"></span></div>
+        <div class="timeline" id="todayTimeline"><div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><h3>📈 7-Day Adherence</h3></div>
+        <div class="chart-wrap"><canvas id="adherenceChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>⏭️ Upcoming Doses</h3></div>
+        <div id="upcomingList"><div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3>💊 Medicine Overview</h3><a href="medicines.html" class="btn btn-outline btn-sm">Manage All</a></div>
+      <div id="medOverview"><div class="empty-state"><div class="empty-icon">⏳</div><p>Loading...</p></div></div>
+    </div>
+  </main>
+</div>
+
+<script src="app.js"></script>
+<script>
+requireAuth();
+
+const u = currentUser();
+const hour = new Date().getHours();
+document.getElementById('greeting').textContent = (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + ', ' + u.name.split(' ')[0] + '! 👋';
+document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+document.getElementById('scheduleDate').textContent = fmtDate(todayStr());
+
+async function renderDashboard() {
+  try {
+    const [meds, logRows, adherenceData] = await Promise.all([
+      getMedicines(),
+      getLog(todayStr()),
+      getAdherence(7)
+    ]);
+
+    const active  = meds.filter(m => m.status === 'active');
+    const paused  = meds.filter(m => m.status === 'paused');
+    const schedule = buildTodaySchedule(meds, logRows);
+    const taken   = schedule.filter(s => s.status === 'taken').length;
+    const missed  = schedule.filter(s => s.status === 'missed').length;
+    const adherence = adherenceData.overall;
+
+    // Stats
+    document.getElementById('statTotal').textContent = active.length;
+    document.getElementById('statPaused').textContent = paused.length + ' paused';
+    document.getElementById('statTaken').textContent = taken;
+    document.getElementById('statTakenSub').textContent = 'of ' + schedule.length + ' doses';
+    document.getElementById('statMissed').textContent = missed;
+    document.getElementById('statMissedSub').textContent = missed > 0 ? 'Needs attention' : 'Great job!';
+    document.getElementById('statAdherence').textContent = adherence + '%';
+    const adSub = document.getElementById('statAdherenceSub');
+    adSub.textContent = adherence >= 90 ? '🌟 Excellent' : adherence >= 70 ? '👍 Good' : '⚠️ Needs improvement';
+    adSub.className = 'sub ' + (adherence >= 90 ? 'sub-green' : adherence >= 70 ? 'sub-orange' : 'sub-red');
+
+    // Due now
+    const due = getDueFromSchedule(schedule);
+    const dueEl = document.getElementById('dueNowList');
+    dueEl.innerHTML = due.length === 0
+      ? '<div class="empty-state"><div class="empty-icon">✅</div><p>No pending reminders right now!</p></div>'
+      : due.map(({ med, time, key, overdue }) => `
+          <div class="reminder-alert ${overdue ? 'overdue' : ''}">
+            <span class="alert-icon">${overdue ? '🚨' : '⏰'}</span>
+            <div class="alert-body">
+              <div class="alert-med">${med.name}</div>
+              <div class="alert-info">${med.dosage} · ${fmtTime(time)} ${overdue ? '· <strong style="color:var(--danger)">Overdue</strong>' : ''}</div>
+            </div>
+            <div class="alert-actions">
+              <button class="btn btn-accent btn-xs" onclick="markTaken('${med.id}','${time}','${key}')">✅ Taken</button>
+              <button class="btn btn-ghost btn-xs" onclick="snooze('${key}')">💤 Snooze</button>
+            </div>
+          </div>`).join('');
+
+    // Timeline
+    const tlEl = document.getElementById('todayTimeline');
+    tlEl.innerHTML = schedule.length === 0
+      ? '<div class="empty-state"><div class="empty-icon">💊</div><p>No medicines scheduled. <a href="medicines.html">Add one!</a></p></div>'
+      : schedule.map(s => `
+          <div class="tl-item ${s.status}">
+            <div class="tl-time">${fmtTime(s.time)}</div>
+            <div class="tl-content">
+              <div class="tl-med">${s.med.name}</div>
+              <div class="tl-dose">${s.med.dosage} · <span class="badge ${s.status === 'taken' ? 'badge-green' : s.status === 'missed' ? 'badge-red' : 'badge-orange'}">${s.status}</span></div>
+            </div>
+          </div>`).join('');
+
+    // Upcoming
+    const now = minutesSinceMidnight(nowHHMM());
+    const upcoming = schedule.filter(s => s.mins > now && s.status === 'upcoming').slice(0, 5);
+    document.getElementById('upcomingList').innerHTML = upcoming.length === 0
+      ? '<div class="empty-state"><div class="empty-icon">⏰</div><p>No more doses today.</p></div>'
+      : upcoming.map(s => `
+          <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
+            <div style="background:var(--warning-light);color:#92400e;padding:6px 10px;border-radius:8px;font-size:0.8rem;font-weight:700;white-space:nowrap">${fmtTime(s.time)}</div>
+            <div><div style="font-weight:700;font-size:0.9rem">${s.med.name}</div><div style="font-size:0.78rem;color:var(--muted)">${s.med.dosage}</div></div>
+          </div>`).join('');
+
+    // Medicine overview
+    const logMap = {};
+    logRows.forEach(l => { logMap[l.medicineId + '_' + l.scheduledTime] = l.status; });
+    document.getElementById('medOverview').innerHTML = active.length === 0
+      ? '<div class="empty-state"><div class="empty-icon">💊</div><p>No medicines added yet. <a href="medicines.html">Add your first medicine!</a></p></div>'
+      : '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px">' +
+        active.slice(0, 6).map(m => `
+          <div class="med-card">
+            <div class="med-card-top"><div><div class="med-name">${m.name}</div><div class="med-dosage">${m.dosage}</div></div></div>
+            <div class="med-times">${(m.times || []).map(t => {
+              const st = logMap[m.id + '_' + t];
+              return `<span class="time-chip ${st || ''}">${fmtTime(t)} ${st === 'taken' ? '✅' : st === 'missed' ? '❌' : '⏳'}</span>`;
+            }).join('')}</div>
+            <div class="med-meta">
+              <span class="meta-tag">📦 ${m.stock ? m.stock + ' left' : 'Stock N/A'}</span>
+              <span class="meta-tag">🔄 ${m.frequency || 'Daily'}</span>
+            </div>
+          </div>`).join('') + '</div>';
+
+    // Adherence chart
+    if (window._adhChart) window._adhChart.destroy();
+    window._adhChart = new Chart(document.getElementById('adherenceChart'), {
+      type: 'bar',
+      data: {
+        labels: adherenceData.daily.map(d => fmtDate(d.date).split(',')[0]),
+        datasets: [{
+          label: 'Adherence %',
+          data: adherenceData.daily.map(d => d.adherence),
+          backgroundColor: adherenceData.daily.map(d => d.adherence >= 90 ? '#10b981' : d.adherence >= 70 ? '#f59e0b' : '#ef4444'),
+          borderRadius: 8
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } } } }
+    });
+
+  } catch (e) {
+    console.error('Dashboard error:', e);
+    if (e.message.includes('token') || e.message.includes('401')) logout();
+  }
+}
+
+async function markTaken(medId, time, key) {
+  await logDose(medId, time, 'taken');
+  clearSnooze(key); playBeep(1);
+  showToast('✅ Dose Recorded', 'Great job taking your medicine!', 'success');
+  renderDashboard();
+}
+
+function snooze(key) {
+  setSnooze(key, minutesSinceMidnight(nowHHMM()) + 15);
+  showToast('💤 Snoozed', 'Reminder snoozed for 15 minutes.', 'info');
+  renderDashboard();
+}
+
+renderDashboard();
+setInterval(renderDashboard, 60000);
+</script>
+</body>
+</html>

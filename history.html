@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediRemind – History</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div id="toastContainer"></div>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-row"><span class="logo-icon">💊</span><div><h2>MediRemind</h2><span>Medicine Reminder</span></div></div>
+    </div>
+    <nav>
+      <div class="nav-section">Main</div>
+      <a href="dashboard.html"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+      <a href="medicines.html"><span class="nav-icon">💊</span><span>My Medicines</span></a>
+      <a href="reminders.html"><span class="nav-icon">⏰</span><span>Reminders</span><span class="badge-count" id="reminderBadge" style="display:none">0</span></a>
+      <a href="history.html"><span class="nav-icon">📋</span><span>History</span></a>
+      <div class="nav-section">Account</div>
+      <a href="profile.html"><span class="nav-icon">👤</span><span>Profile</span></a>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-row">
+        <div class="avatar-sm" id="sidebarInitials">?</div>
+        <div class="user-info"><div class="name" id="sidebarName">–</div><div class="role" id="sidebarRole">–</div></div>
+        <button class="logout-btn" id="logoutBtn" title="Logout">🚪</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar">
+      <div class="topbar-left"><h1>📋 History & Reports</h1><p>Medication adherence history and analytics</p></div>
+      <div class="topbar-right">
+        <div class="clock-display">🕐 <span id="liveClock"></span></div>
+        <select id="rangePicker" class="btn btn-ghost btn-sm" onchange="renderAll()" style="cursor:pointer">
+          <option value="7">Last 7 Days</option>
+          <option value="14">Last 14 Days</option>
+          <option value="30">Last 30 Days</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid-4" id="summaryStats"><div class="empty-state" style="grid-column:1/-1;padding:20px"><p>Loading...</p></div></div>
+
+    <div class="grid-2">
+      <div class="card"><div class="card-header"><h3>📈 Daily Adherence Rate</h3></div><div class="chart-wrap"><canvas id="dailyChart"></canvas></div></div>
+      <div class="card"><div class="card-header"><h3>🍩 Overall Status Breakdown</h3></div><div class="chart-wrap"><canvas id="donutChart"></canvas></div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-header"><h3>💊 Per-Medicine Adherence</h3></div>
+      <div id="perMedAdherence"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3>📄 Detailed Dose Log</h3>
+        <div style="display:flex;gap:8px">
+          <select id="medFilter" class="btn btn-ghost btn-sm" onchange="renderTable()" style="cursor:pointer"><option value="">All Medicines</option></select>
+          <select id="statusFilter" class="btn btn-ghost btn-sm" onchange="renderTable()" style="cursor:pointer">
+            <option value="">All Status</option>
+            <option value="taken">Taken</option>
+            <option value="missed">Missed</option>
+          </select>
+        </div>
+      </div>
+      <div id="logTable"></div>
+    </div>
+  </main>
+</div>
+
+<script src="app.js"></script>
+<script>
+requireAuth();
+
+let _meds = [];
+let _logRows = [];
+let _adherenceData = null;
+
+async function renderAll() {
+  const days = parseInt(document.getElementById('rangePicker').value);
+  try {
+    [_meds, _logRows, _adherenceData] = await Promise.all([
+      getMedicines(),
+      getLogDays(days),
+      getAdherence(days)
+    ]);
+
+    const { overall, total, taken, missed, daily } = _adherenceData;
+    const pending = total - taken - missed;
+
+    // Summary stats
+    document.getElementById('summaryStats').innerHTML = `
+      <div class="stat-card"><div class="stat-icon si-blue">💊</div><div class="stat-info"><div class="val">${total}</div><div class="lbl">Total Doses Scheduled</div></div></div>
+      <div class="stat-card"><div class="stat-icon si-green">✅</div><div class="stat-info"><div class="val">${taken}</div><div class="lbl">Doses Taken</div><div class="sub sub-green">${overall}% adherence</div></div></div>
+      <div class="stat-card"><div class="stat-icon si-red">❌</div><div class="stat-info"><div class="val">${missed}</div><div class="lbl">Doses Missed</div><div class="sub sub-red">${total > 0 ? Math.round(missed/total*100) : 0}% miss rate</div></div></div>
+      <div class="stat-card"><div class="stat-icon si-purple">📊</div><div class="stat-info"><div class="val">${overall}%</div><div class="lbl">Overall Adherence</div><div class="sub ${overall >= 90 ? 'sub-green' : overall >= 70 ? 'sub-orange' : 'sub-red'}">${overall >= 90 ? '🌟 Excellent' : overall >= 70 ? '👍 Good' : '⚠️ Needs work'}</div></div></div>`;
+
+    // Daily chart
+    if (window._dailyChart) window._dailyChart.destroy();
+    window._dailyChart = new Chart(document.getElementById('dailyChart'), {
+      type: 'line',
+      data: {
+        labels: daily.map(d => fmtDate(d.date).split(',')[0]),
+        datasets: [{
+          label: 'Adherence %', data: daily.map(d => d.adherence),
+          borderColor: '#0ea5e9', backgroundColor: 'rgba(14,165,233,0.1)',
+          fill: true, tension: 0.4, pointRadius: 5,
+          pointBackgroundColor: daily.map(d => d.adherence >= 90 ? '#10b981' : d.adherence >= 70 ? '#f59e0b' : '#ef4444')
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } } } }
+    });
+
+    // Donut chart
+    if (window._donutChart) window._donutChart.destroy();
+    window._donutChart = new Chart(document.getElementById('donutChart'), {
+      type: 'doughnut',
+      data: { labels: ['Taken', 'Missed', 'Pending'], datasets: [{ data: [taken, missed, pending], backgroundColor: ['#10b981', '#ef4444', '#f59e0b'], borderWidth: 0 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, cutout: '65%' }
+    });
+
+    // Per-medicine adherence
+    const activeMeds = _meds.filter(m => m.status === 'active');
+    const pmEl = document.getElementById('perMedAdherence');
+    if (activeMeds.length === 0) { pmEl.innerHTML = '<div class="empty-state"><div class="empty-icon">💊</div><p>No medicines to report.</p></div>'; }
+    else {
+      const logMap = {};
+      _logRows.forEach(l => {
+        if (!logMap[l.medicineId]) logMap[l.medicineId] = {};
+        if (!logMap[l.medicineId][l.date]) logMap[l.medicineId][l.date] = {};
+        logMap[l.medicineId][l.date][l.scheduledTime] = l.status;
+      });
+
+      const datesArr = Array.from({ length: days }, (_, i) => {
+        const d = new Date(); d.setDate(d.getDate() - (days - 1 - i));
+        return d.toISOString().split('T')[0];
+      });
+
+      pmEl.innerHTML = activeMeds.map(m => {
+        let t = 0, tot = 0;
+        datesArr.forEach(date => {
+          (m.times || []).forEach(time => {
+            tot++;
+            if (logMap[m.id]?.[date]?.[time] === 'taken') t++;
+          });
+        });
+        const pct = tot === 0 ? 100 : Math.round(t / tot * 100);
+        return `
+          <div style="margin-bottom:16px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <div><span style="font-weight:700">${m.name}</span><span style="font-size:0.78rem;color:var(--muted);margin-left:8px">${m.dosage}</span></div>
+              <div style="display:flex;align-items:center;gap:10px">
+                <span style="font-size:0.82rem;color:var(--muted)">${t}/${tot} doses</span>
+                <span class="badge ${pct >= 90 ? 'badge-green' : pct >= 70 ? 'badge-orange' : 'badge-red'}">${pct}%</span>
+              </div>
+            </div>
+            <div class="progress-bar"><div class="progress-fill ${pct >= 90 ? 'pf-green' : pct >= 70 ? 'pf-orange' : 'pf-red'}" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join('');
+    }
+
+    // Populate medicine filter dropdown
+    const mf = document.getElementById('medFilter');
+    const existing = Array.from(mf.options).map(o => o.value);
+    _meds.forEach(m => {
+      if (!existing.includes(m.id)) {
+        const opt = document.createElement('option');
+        opt.value = m.id; opt.textContent = m.name;
+        mf.appendChild(opt);
+      }
+    });
+
+    renderTable();
+  } catch (e) {
+    console.error(e);
+    if (e.message.includes('token')) logout();
+  }
+}
+
+function renderTable() {
+  const medFilter    = document.getElementById('medFilter').value;
+  const statusFilter = document.getElementById('statusFilter').value;
+  const now = minutesSinceMidnight(nowHHMM());
+
+  let rows = _logRows.filter(l => {
+    if (medFilter && l.medicineId !== medFilter) return false;
+    if (statusFilter && l.status !== statusFilter) return false;
+    return true;
+  }).sort((a, b) => b.date.localeCompare(a.date) || a.scheduledTime.localeCompare(b.scheduledTime));
+
+  const el = document.getElementById('logTable');
+  if (rows.length === 0) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>No records found.</p></div>'; return; }
+
+  const medMap = {};
+  _meds.forEach(m => { medMap[m.id] = m; });
+
+  el.innerHTML = '<table><thead><tr><th>Date</th><th>Medicine</th><th>Dosage</th><th>Scheduled Time</th><th>Status</th><th>Recorded At</th></tr></thead><tbody>' +
+    rows.map(r => {
+      const m = medMap[r.medicineId] || {};
+      return `<tr>
+        <td>${fmtDate(r.date)}</td>
+        <td><strong>${m.name || '–'}</strong></td>
+        <td>${m.dosage || '–'}</td>
+        <td>${fmtTime(r.scheduledTime)}</td>
+        <td><span class="badge ${r.status === 'taken' ? 'badge-green' : r.status === 'missed' ? 'badge-red' : 'badge-orange'}">${r.status}</span></td>
+        <td style="color:var(--muted);font-size:0.82rem">${r.recordedAt ? new Date(r.recordedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '–'}</td>
+      </tr>`;
+    }).join('') + '</tbody></table>';
+}
+
+renderAll();
+</script>
+</body>
+</html>

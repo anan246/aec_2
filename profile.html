@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediRemind – Profile</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="toastContainer"></div>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-row"><span class="logo-icon">💊</span><div><h2>MediRemind</h2><span>Medicine Reminder</span></div></div>
+    </div>
+    <nav>
+      <div class="nav-section">Main</div>
+      <a href="dashboard.html"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+      <a href="medicines.html"><span class="nav-icon">💊</span><span>My Medicines</span></a>
+      <a href="reminders.html"><span class="nav-icon">⏰</span><span>Reminders</span><span class="badge-count" id="reminderBadge" style="display:none">0</span></a>
+      <a href="history.html"><span class="nav-icon">📋</span><span>History</span></a>
+      <div class="nav-section">Account</div>
+      <a href="profile.html"><span class="nav-icon">👤</span><span>Profile</span></a>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-row">
+        <div class="avatar-sm" id="sidebarInitials">?</div>
+        <div class="user-info"><div class="name" id="sidebarName">–</div><div class="role" id="sidebarRole">–</div></div>
+        <button class="logout-btn" id="logoutBtn" title="Logout">🚪</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar">
+      <div class="topbar-left"><h1>👤 Profile</h1><p>Manage your account and notification preferences</p></div>
+      <div class="topbar-right"><div class="clock-display">🕐 <span id="liveClock"></span></div></div>
+    </div>
+
+    <div class="grid-2">
+      <!-- LEFT: Profile card + Notif prefs -->
+      <div>
+        <div class="card" style="margin-bottom:18px">
+          <div class="profile-avatar" id="profileAvatar">?</div>
+          <div class="profile-name" id="profileName">–</div>
+          <div class="profile-sub" id="profileEmail">–</div>
+          <div style="margin-top:16px" id="profileInfo"></div>
+          <div style="display:flex;gap:10px;margin-top:20px">
+            <button class="btn btn-outline btn-sm" onclick="toggleEdit(true)">✏️ Edit Profile</button>
+            <button class="btn btn-sm" style="background:var(--danger);color:#fff" onclick="confirmDelete()">🗑️ Delete Account</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>🔔 Notification Preferences</h3></div>
+          <div id="notifPrefs"><p style="color:var(--muted);font-size:0.88rem">Loading...</p></div>
+          <button class="btn btn-primary btn-sm btn-full" style="margin-top:16px" onclick="saveNotifPrefsHandler()">💾 Save Preferences</button>
+        </div>
+      </div>
+
+      <!-- RIGHT: Edit form + Stats -->
+      <div>
+        <div class="card" style="margin-bottom:18px" id="editCard">
+          <div class="card-header"><h3>✏️ Edit Profile</h3></div>
+          <div id="editMsg" class="msg"></div>
+          <div class="form-row">
+            <div class="form-group"><label>First Name</label><input type="text" id="eFirst" /></div>
+            <div class="form-group"><label>Last Name</label><input type="text" id="eLast" /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Age</label><input type="number" id="eAge" min="1" max="120" /></div>
+            <div class="form-group"><label>Role</label><select id="eRole"><option>Patient</option><option>Caregiver</option><option>Elderly</option></select></div>
+          </div>
+          <div class="form-group"><label>Phone</label><input type="tel" id="ePhone" /></div>
+          <div class="form-group"><label>Emergency Contact Name</label><input type="text" id="eEmergName" /></div>
+          <div class="form-group"><label>Emergency Contact Phone</label><input type="tel" id="eEmergPhone" /></div>
+          <div class="form-group"><label>Medical Conditions</label><textarea id="eMedCond" placeholder="e.g. Diabetes, Hypertension..."></textarea></div>
+          <div class="form-group"><label>Allergies</label><textarea id="eAllergies" placeholder="e.g. Penicillin..."></textarea></div>
+          <div class="form-group">
+            <label>New Password <span style="color:var(--muted);font-weight:400;text-transform:none">(leave blank to keep current)</span></label>
+            <input type="password" id="ePass" placeholder="Min 6 characters" />
+          </div>
+          <div style="display:flex;gap:10px">
+            <button class="btn btn-primary btn-sm" id="saveProfileBtn" onclick="saveProfileHandler()">💾 Save Changes</button>
+            <button class="btn btn-ghost btn-sm" onclick="toggleEdit(false)">Cancel</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>📊 Your Statistics</h3></div>
+          <div id="userStats"><p style="color:var(--muted);font-size:0.88rem">Loading...</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Caregiver -->
+    <div class="card">
+      <div class="card-header"><h3>👨👩👧 Caregiver Access</h3><span class="badge badge-blue">Multi-User Support</span></div>
+      <p style="font-size:0.88rem;color:var(--muted);margin-bottom:16px">Share your medication schedule with a caregiver or family member.</p>
+      <div class="form-row" style="margin-bottom:0">
+        <div class="form-group"><label>Caregiver Email</label><input type="email" id="caregiverEmail" placeholder="caregiver@example.com" /></div>
+        <div class="form-group" style="display:flex;align-items:flex-end"><button class="btn btn-accent btn-sm btn-full" onclick="addCaregiverHandler()">+ Add Caregiver</button></div>
+      </div>
+      <div id="caregiverList" style="margin-top:12px"></div>
+    </div>
+  </main>
+</div>
+
+<script src="app.js"></script>
+<script>
+requireAuth();
+
+async function loadProfile() {
+  try {
+    const [p, prefs, caregivers, meds, logRows] = await Promise.all([
+      getProfile(), getNotifPrefs(), getCaregivers(), getMedicines(), getLogDays(365)
+    ]);
+
+    const initials = (p.firstName[0] + (p.lastName[0] || '')).toUpperCase();
+    document.getElementById('profileAvatar').textContent = initials;
+    document.getElementById('profileName').textContent = p.firstName + ' ' + p.lastName;
+    document.getElementById('profileEmail').textContent = p.email;
+
+    document.getElementById('profileInfo').innerHTML = `
+      <div class="info-row"><span class="ik">👤 Role</span><span class="iv">${p.role || 'Patient'}</span></div>
+      <div class="info-row"><span class="ik">🎂 Age</span><span class="iv">${p.age || '–'} years</span></div>
+      <div class="info-row"><span class="ik">📱 Phone</span><span class="iv">${p.phone || '–'}</span></div>
+      <div class="info-row"><span class="ik">🚨 Emergency</span><span class="iv">${p.emergName ? p.emergName + ' · ' + (p.emergPhone || '') : '–'}</span></div>
+      <div class="info-row"><span class="ik">🏥 Conditions</span><span class="iv" style="max-width:200px;text-align:right;font-size:0.85rem">${p.medCond || '–'}</span></div>
+      <div class="info-row"><span class="ik">⚠️ Allergies</span><span class="iv" style="max-width:200px;text-align:right;font-size:0.85rem">${p.allergies || '–'}</span></div>`;
+
+    // Fill edit form
+    document.getElementById('eFirst').value = p.firstName;
+    document.getElementById('eLast').value = p.lastName;
+    document.getElementById('eAge').value = p.age || '';
+    document.getElementById('eRole').value = p.role || 'Patient';
+    document.getElementById('ePhone').value = p.phone || '';
+    document.getElementById('eEmergName').value = p.emergName || '';
+    document.getElementById('eEmergPhone').value = p.emergPhone || '';
+    document.getElementById('eMedCond').value = p.medCond || '';
+    document.getElementById('eAllergies').value = p.allergies || '';
+
+    // Notif prefs
+    document.getElementById('notifPrefs').innerHTML = `
+      <div class="info-row"><span class="ik">🔊 Sound Alerts</span><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="pSound" ${prefs.sound ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--primary)" /><span style="font-size:0.85rem">${prefs.sound ? 'Enabled' : 'Disabled'}</span></label></div>
+      <div class="info-row"><span class="ik">🌐 Browser Notifications</span><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="pBrowser" ${prefs.browser ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--primary)" /><span style="font-size:0.85rem">${prefs.browser ? 'Enabled' : 'Disabled'}</span></label></div>
+      <div class="info-row"><span class="ik">🔁 Repeat Alerts</span><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="pRepeat" ${prefs.repeat ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--primary)" /><span style="font-size:0.85rem">${prefs.repeat ? 'Enabled' : 'Disabled'}</span></label></div>
+      <div class="info-row"><span class="ik">⏱️ Repeat Every</span>
+        <select id="pRepeatInt" style="padding:6px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:0.85rem;outline:none">
+          <option value="5" ${prefs.repeatInterval == 5 ? 'selected' : ''}>5 minutes</option>
+          <option value="10" ${prefs.repeatInterval == 10 ? 'selected' : ''}>10 minutes</option>
+          <option value="15" ${prefs.repeatInterval == 15 ? 'selected' : ''}>15 minutes</option>
+          <option value="30" ${prefs.repeatInterval == 30 ? 'selected' : ''}>30 minutes</option>
+        </select>
+      </div>`;
+
+    // Stats
+    const totalDoses = logRows.length;
+    const takenDoses = logRows.filter(l => l.status === 'taken').length;
+    document.getElementById('userStats').innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div style="background:var(--primary-light);border-radius:12px;padding:16px;text-align:center"><div style="font-size:1.8rem;font-weight:800;color:var(--primary)">${meds.filter(m=>m.status==='active').length}</div><div style="font-size:0.78rem;color:var(--muted)">Active Medicines</div></div>
+        <div style="background:var(--accent-light);border-radius:12px;padding:16px;text-align:center"><div style="font-size:1.8rem;font-weight:800;color:var(--accent)">${takenDoses}</div><div style="font-size:0.78rem;color:var(--muted)">Total Doses Taken</div></div>
+        <div style="background:var(--warning-light);border-radius:12px;padding:16px;text-align:center"><div style="font-size:1.8rem;font-weight:800;color:var(--warning)">${totalDoses}</div><div style="font-size:0.78rem;color:var(--muted)">Total Doses Logged</div></div>
+        <div style="background:var(--purple-light);border-radius:12px;padding:16px;text-align:center"><div style="font-size:1.8rem;font-weight:800;color:var(--purple)">${totalDoses > 0 ? Math.round(takenDoses/totalDoses*100) : 100}%</div><div style="font-size:0.78rem;color:var(--muted)">All-Time Adherence</div></div>
+      </div>`;
+
+    // Caregivers
+    renderCaregivers(caregivers);
+  } catch (e) {
+    console.error(e);
+    if (e.message.includes('token')) logout();
+  }
+}
+
+function toggleEdit(show) {
+  document.getElementById('editCard').style.border = show ? '2px solid var(--primary)' : '1px solid var(--border)';
+  document.getElementById('eFirst').focus();
+}
+
+async function saveProfileHandler() {
+  const firstName = document.getElementById('eFirst').value.trim();
+  const lastName  = document.getElementById('eLast').value.trim();
+  if (!firstName || !lastName) return showEditMsg('Name cannot be empty.', 'error');
+
+  const payload = {
+    firstName, lastName,
+    age: document.getElementById('eAge').value,
+    role: document.getElementById('eRole').value,
+    phone: document.getElementById('ePhone').value.trim(),
+    emergName: document.getElementById('eEmergName').value.trim(),
+    emergPhone: document.getElementById('eEmergPhone').value.trim(),
+    medCond: document.getElementById('eMedCond').value.trim(),
+    allergies: document.getElementById('eAllergies').value.trim(),
+    password: document.getElementById('ePass').value || undefined
+  };
+
+  const btn = document.getElementById('saveProfileBtn');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  try {
+    await updateProfile(payload);
+    // Update local session name
+    const u = currentUser();
+    setCurrentUser({ ...u, name: firstName + ' ' + lastName, role: payload.role });
+    showEditMsg('✅ Profile updated!', 'success');
+    await loadProfile();
+  } catch (e) {
+    showEditMsg(e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = '💾 Save Changes';
+  }
+}
+
+async function saveNotifPrefsHandler() {
+  const prefs = {
+    sound: document.getElementById('pSound').checked,
+    browser: document.getElementById('pBrowser').checked,
+    repeat: document.getElementById('pRepeat').checked,
+    repeatInterval: parseInt(document.getElementById('pRepeatInt').value)
+  };
+  await saveNotifPrefsAPI(prefs);
+  showToast('✅ Saved', 'Notification preferences updated.', 'success');
+}
+
+async function addCaregiverHandler() {
+  const email = document.getElementById('caregiverEmail').value.trim();
+  if (!email) return;
+  try {
+    await addCaregiver(email);
+    document.getElementById('caregiverEmail').value = '';
+    showToast('✅ Added', email + ' added as caregiver.', 'success');
+    const caregivers = await getCaregivers();
+    renderCaregivers(caregivers);
+  } catch (e) { showToast('⚠️ Error', e.message, 'danger'); }
+}
+
+async function removeCaregiverHandler(email) {
+  await removeCaregiver(email);
+  const caregivers = await getCaregivers();
+  renderCaregivers(caregivers);
+}
+
+function renderCaregivers(caregivers) {
+  const el = document.getElementById('caregiverList');
+  if (!caregivers.length) { el.innerHTML = '<div style="color:var(--muted);font-size:0.85rem">No caregivers added yet.</div>'; return; }
+  el.innerHTML = caregivers.map(c => `
+    <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--bg);border-radius:10px;margin-bottom:8px">
+      <div style="width:36px;height:36px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:0.85rem">${c.caregiverEmail[0].toUpperCase()}</div>
+      <div style="flex:1"><div style="font-weight:600;font-size:0.88rem">${c.caregiverEmail}</div><div style="font-size:0.75rem;color:var(--muted)">Added ${new Date(c.addedAt).toLocaleDateString()}</div></div>
+      <button class="btn btn-danger btn-xs" onclick="removeCaregiverHandler('${c.caregiverEmail}')">Remove</button>
+    </div>`).join('');
+}
+
+async function confirmDelete() {
+  if (!confirm('Delete your account? All data will be permanently removed.')) return;
+  await deleteProfile();
+  clearToken();
+  location.href = 'index.html';
+}
+
+function showEditMsg(text, type) {
+  const el = document.getElementById('editMsg');
+  el.textContent = text; el.className = 'msg ' + type;
+  setTimeout(() => el.className = 'msg', 3000);
+}
+
+loadProfile();
+</script>
+</body>
+</html>

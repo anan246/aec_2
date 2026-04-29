@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediRemind – My Medicines</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="toastContainer"></div>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-row"><span class="logo-icon">💊</span><div><h2>MediRemind</h2><span>Medicine Reminder</span></div></div>
+    </div>
+    <nav>
+      <div class="nav-section">Main</div>
+      <a href="dashboard.html"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+      <a href="medicines.html"><span class="nav-icon">💊</span><span>My Medicines</span></a>
+      <a href="reminders.html"><span class="nav-icon">⏰</span><span>Reminders</span><span class="badge-count" id="reminderBadge" style="display:none">0</span></a>
+      <a href="history.html"><span class="nav-icon">📋</span><span>History</span></a>
+      <div class="nav-section">Account</div>
+      <a href="profile.html"><span class="nav-icon">👤</span><span>Profile</span></a>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-row">
+        <div class="avatar-sm" id="sidebarInitials">?</div>
+        <div class="user-info"><div class="name" id="sidebarName">–</div><div class="role" id="sidebarRole">–</div></div>
+        <button class="logout-btn" id="logoutBtn" title="Logout">🚪</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="topbar">
+      <div class="topbar-left"><h1>💊 My Medicines</h1><p>Manage your medication schedules</p></div>
+      <div class="topbar-right">
+        <div class="clock-display">🕐 <span id="liveClock"></span></div>
+        <button class="btn btn-primary btn-sm" onclick="openModal()">+ Add Medicine</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;padding:14px 20px">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <span style="font-size:0.85rem;font-weight:700;color:var(--muted)">Filter:</span>
+        <button class="btn btn-sm btn-primary" onclick="setFilter('all')" id="fAll">All</button>
+        <button class="btn btn-sm btn-ghost" onclick="setFilter('active')" id="fActive">Active</button>
+        <button class="btn btn-sm btn-ghost" onclick="setFilter('paused')" id="fPaused">Paused</button>
+        <button class="btn btn-sm btn-ghost" onclick="setFilter('completed')" id="fCompleted">Completed</button>
+        <div style="margin-left:auto">
+          <input type="text" id="searchInput" placeholder="🔍 Search medicines..." style="padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:0.88rem;outline:none;width:200px" oninput="renderMeds()" />
+        </div>
+      </div>
+    </div>
+
+    <div id="medGrid"><div class="empty-state" style="padding:60px"><div class="empty-icon">⏳</div><p>Loading medicines...</p></div></div>
+  </main>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay hidden" id="medModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">➕ Add Medicine</h2>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modalMsg" class="msg"></div>
+    <div class="form-group"><label>Medicine Name *</label><input type="text" id="mName" placeholder="e.g. Metformin" /></div>
+    <div class="form-row">
+      <div class="form-group"><label>Dosage *</label><input type="text" id="mDosage" placeholder="e.g. 500mg" /></div>
+      <div class="form-group">
+        <label>Type</label>
+        <select id="mType"><option>Tablet</option><option>Capsule</option><option>Syrup</option><option>Injection</option><option>Drops</option><option>Inhaler</option><option>Patch</option><option>Other</option></select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Reminder Times * <span style="color:var(--muted);font-weight:400;text-transform:none">(add one or more)</span></label>
+      <div id="timesContainer" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
+      <div style="display:flex;gap:8px">
+        <input type="time" id="newTime" style="flex:1;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:0.9rem;outline:none" />
+        <button class="btn btn-accent btn-sm" onclick="addTime()">+ Add Time</button>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Frequency</label><select id="mFreq"><option>Daily</option><option>Every 8 hours</option><option>Every 12 hours</option><option>Weekly</option><option>As needed</option></select></div>
+      <div class="form-group"><label>With Food?</label><select id="mFood"><option>Before food</option><option>After food</option><option>With food</option><option>Any time</option></select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Start Date</label><input type="date" id="mStart" /></div>
+      <div class="form-group"><label>End Date</label><input type="date" id="mEnd" /></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Stock (pills)</label><input type="number" id="mStock" placeholder="e.g. 30" min="0" /></div>
+      <div class="form-group"><label>Refill Alert At</label><input type="number" id="mRefill" placeholder="e.g. 5" min="0" /></div>
+    </div>
+    <div class="form-group"><label>Prescribed By</label><input type="text" id="mDoctor" placeholder="Dr. Smith" /></div>
+    <div class="form-group"><label>Notes</label><textarea id="mNotes" placeholder="Any special instructions..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn btn-primary btn-full" id="saveBtn" onclick="saveMed()">💾 Save Medicine</button>
+      <button class="btn btn-ghost" onclick="closeModal()" style="width:auto;padding:11px 20px">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+requireAuth();
+
+let allMeds = [];
+let editId = null;
+let currentFilter = 'all';
+let currentTimes = [];
+
+async function loadMeds() {
+  try { allMeds = await getMedicines(); renderMeds(); }
+  catch (e) { if (e.message.includes('token')) logout(); }
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  ['all','active','paused','completed'].forEach(x => {
+    document.getElementById('f' + x.charAt(0).toUpperCase() + x.slice(1)).className = 'btn btn-sm ' + (x === f ? 'btn-primary' : 'btn-ghost');
+  });
+  renderMeds();
+}
+
+async function renderMeds() {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  let meds = allMeds;
+  if (currentFilter !== 'all') meds = meds.filter(m => m.status === currentFilter);
+  if (search) meds = meds.filter(m => m.name.toLowerCase().includes(search) || (m.dosage || '').toLowerCase().includes(search));
+
+  const el = document.getElementById('medGrid');
+  if (meds.length === 0) {
+    el.innerHTML = '<div class="empty-state" style="padding:60px"><div class="empty-icon">💊</div><p>No medicines found.<br><button class="btn btn-primary btn-sm" onclick="openModal()" style="margin-top:12px">+ Add Medicine</button></p></div>';
+    return;
+  }
+
+  let logRows = [];
+  try { logRows = await getLog(todayStr()); } catch {}
+  const logMap = {};
+  logRows.forEach(l => { logMap[l.medicineId + '_' + l.scheduledTime] = l.status; });
+
+  el.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px">' +
+    meds.map(m => {
+      const stockWarn = m.stock && m.refill && parseInt(m.stock) <= parseInt(m.refill);
+      const times = m.times || [];
+      const taken = times.filter(t => logMap[m.id + '_' + t] === 'taken').length;
+      return `
+      <div class="med-card ${m.status !== 'active' ? m.status : ''}">
+        <div class="med-card-top">
+          <div>
+            <div class="med-name">${m.name} <span class="badge ${m.status === 'active' ? 'badge-green' : m.status === 'paused' ? 'badge-gray' : 'badge-blue'}">${m.status}</span></div>
+            <div class="med-dosage">${m.dosage} · ${m.type || 'Tablet'}</div>
+          </div>
+          <div class="med-actions">
+            <button class="btn btn-ghost btn-xs" onclick="openModal('${m.id}')">✏️</button>
+            <button class="btn btn-ghost btn-xs" onclick="toggleStatus('${m.id}','${m.status}')">${m.status === 'active' ? '⏸️' : '▶️'}</button>
+            <button class="btn btn-ghost btn-xs" onclick="deleteMed('${m.id}','${m.name}')" style="color:var(--danger)">🗑️</button>
+          </div>
+        </div>
+        <div class="med-times">${times.map(t => {
+          const st = logMap[m.id + '_' + t];
+          return `<span class="time-chip ${st || ''}">${fmtTime(t)} ${st === 'taken' ? '✅' : st === 'missed' ? '❌' : '⏳'}</span>`;
+        }).join('')}</div>
+        <div style="margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--muted);margin-bottom:4px"><span>Today's progress</span><span>${taken}/${times.length} doses</span></div>
+          <div class="progress-bar"><div class="progress-fill ${taken === times.length && times.length > 0 ? 'pf-green' : 'pf-blue'}" style="width:${times.length > 0 ? Math.round(taken/times.length*100) : 0}%"></div></div>
+        </div>
+        <div class="med-meta">
+          <span class="meta-tag">🍽️ ${m.food || 'Any time'}</span>
+          <span class="meta-tag">🔄 ${m.frequency || 'Daily'}</span>
+          ${m.stock ? `<span class="meta-tag ${stockWarn ? 'badge-red' : ''}">📦 ${m.stock} left${stockWarn ? ' ⚠️' : ''}</span>` : ''}
+          ${m.doctor ? `<span class="meta-tag">👨‍⚕️ ${m.doctor}</span>` : ''}
+        </div>
+        ${m.notes ? `<div style="margin-top:10px;font-size:0.78rem;color:var(--muted);background:var(--bg);padding:8px 10px;border-radius:8px">📝 ${m.notes}</div>` : ''}
+      </div>`;
+    }).join('') + '</div>';
+}
+
+function openModal(id = null) {
+  editId = id; currentTimes = [];
+  document.getElementById('modalTitle').textContent = id ? '✏️ Edit Medicine' : '➕ Add Medicine';
+  document.getElementById('modalMsg').className = 'msg';
+  document.getElementById('mStart').value = todayStr();
+  ['mName','mDosage','mEnd','mStock','mRefill','mDoctor','mNotes'].forEach(x => document.getElementById(x).value = '');
+
+  if (id) {
+    const m = allMeds.find(x => x.id === id);
+    if (!m) return;
+    document.getElementById('mName').value = m.name;
+    document.getElementById('mDosage').value = m.dosage;
+    document.getElementById('mType').value = m.type || 'Tablet';
+    document.getElementById('mFreq').value = m.frequency || 'Daily';
+    document.getElementById('mFood').value = m.food || 'Any time';
+    document.getElementById('mStart').value = m.startDate || todayStr();
+    document.getElementById('mEnd').value = m.endDate || '';
+    document.getElementById('mStock').value = m.stock || '';
+    document.getElementById('mRefill').value = m.refill || '';
+    document.getElementById('mDoctor').value = m.doctor || '';
+    document.getElementById('mNotes').value = m.notes || '';
+    currentTimes = [...(m.times || [])];
+  }
+  renderTimes();
+  document.getElementById('medModal').classList.remove('hidden');
+}
+
+function closeModal() { document.getElementById('medModal').classList.add('hidden'); editId = null; currentTimes = []; }
+
+function addTime() {
+  const t = document.getElementById('newTime').value;
+  if (!t || currentTimes.includes(t)) return;
+  currentTimes.push(t); currentTimes.sort();
+  document.getElementById('newTime').value = '';
+  renderTimes();
+}
+
+function removeTime(t) { currentTimes = currentTimes.filter(x => x !== t); renderTimes(); }
+
+function renderTimes() {
+  document.getElementById('timesContainer').innerHTML = currentTimes.map(t =>
+    `<span style="display:inline-flex;align-items:center;gap:6px;background:var(--primary-light);color:var(--primary-dark);padding:5px 12px;border-radius:99px;font-size:0.82rem;font-weight:700">
+      ${fmtTime(t)} <button onclick="removeTime('${t}')" style="background:none;border:none;cursor:pointer;color:var(--danger)">✕</button>
+    </span>`).join('');
+}
+
+async function saveMed() {
+  const name   = document.getElementById('mName').value.trim();
+  const dosage = document.getElementById('mDosage').value.trim();
+  if (!name)   return showModalMsg('Medicine name is required.', 'error');
+  if (!dosage) return showModalMsg('Dosage is required.', 'error');
+  if (currentTimes.length === 0) return showModalMsg('Please add at least one reminder time.', 'error');
+
+  const data = {
+    name, dosage,
+    type: document.getElementById('mType').value,
+    times: currentTimes,
+    frequency: document.getElementById('mFreq').value,
+    food: document.getElementById('mFood').value,
+    startDate: document.getElementById('mStart').value,
+    endDate: document.getElementById('mEnd').value || null,
+    stock: document.getElementById('mStock').value || null,
+    refill: document.getElementById('mRefill').value || null,
+    doctor: document.getElementById('mDoctor').value.trim() || null,
+    notes: document.getElementById('mNotes').value.trim() || null
+  };
+
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  try {
+    if (editId) { await updateMedicine(editId, data); showToast('✅ Updated', name + ' updated.', 'success'); }
+    else        { await addMedicine(data); showToast('✅ Added', name + ' added.', 'success'); }
+    closeModal();
+    await loadMeds();
+  } catch (e) {
+    showModalMsg(e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = '💾 Save Medicine';
+  }
+}
+
+async function toggleStatus(id, current) {
+  const newStatus = current === 'active' ? 'paused' : 'active';
+  await updateMedicine(id, { status: newStatus });
+  showToast('ℹ️ Updated', 'Medicine is now ' + newStatus + '.', 'info');
+  await loadMeds();
+}
+
+async function deleteMed(id, name) {
+  if (!confirm('Delete ' + name + '? This cannot be undone.')) return;
+  await deleteMedicine(id);
+  showToast('🗑️ Deleted', name + ' removed.', 'info');
+  await loadMeds();
+}
+
+function showModalMsg(text, type) {
+  const el = document.getElementById('modalMsg');
+  el.textContent = text; el.className = 'msg ' + type;
+}
+
+loadMeds();
+</script>
+</body>
+</html>

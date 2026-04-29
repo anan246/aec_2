@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediRemind – Login</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="toastContainer"></div>
+
+<div class="auth-wrapper">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <span class="logo-icon">💊</span>
+      <h1>MediRemind</h1>
+      <p>Smart Medicine Reminder System</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('login')">Sign In</button>
+      <button class="tab-btn" onclick="switchTab('register')">Register</button>
+    </div>
+
+    <!-- LOGIN -->
+    <div id="loginTab" class="tab-content active">
+      <div id="loginMsg" class="msg"></div>
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" id="lEmail" placeholder="you@example.com" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="lPass" placeholder="••••••••" />
+      </div>
+      <button class="btn btn-primary" id="loginBtn" onclick="doLogin()">Sign In →</button>
+      <p style="text-align:center;margin-top:14px;font-size:0.82rem;color:var(--muted)">
+        Demo: <strong>demo@medi.com</strong> / <strong>demo123</strong>
+      </p>
+    </div>
+
+    <!-- REGISTER -->
+    <div id="registerTab" class="tab-content">
+      <div id="regMsg" class="msg"></div>
+      <div class="form-row">
+        <div class="form-group"><label>First Name</label><input type="text" id="rFirst" placeholder="John" /></div>
+        <div class="form-group"><label>Last Name</label><input type="text" id="rLast" placeholder="Doe" /></div>
+      </div>
+      <div class="form-group"><label>Email Address</label><input type="email" id="rEmail" placeholder="you@example.com" /></div>
+      <div class="form-group"><label>Password</label><input type="password" id="rPass" placeholder="Min 6 characters" /></div>
+      <div class="form-row">
+        <div class="form-group"><label>Age</label><input type="number" id="rAge" placeholder="45" min="1" max="120" /></div>
+        <div class="form-group">
+          <label>Role</label>
+          <select id="rRole">
+            <option value="Patient">Patient</option>
+            <option value="Caregiver">Caregiver</option>
+            <option value="Elderly">Elderly</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>Phone (for alerts)</label><input type="tel" id="rPhone" placeholder="+1 234 567 8900" /></div>
+      <button class="btn btn-primary" id="regBtn" onclick="doRegister()">Create Account →</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  if (getToken() && currentUser()) location.href = 'dashboard.html';
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', (tab === 'login') === (i === 0)));
+    document.getElementById('loginTab').classList.toggle('active', tab === 'login');
+    document.getElementById('registerTab').classList.toggle('active', tab === 'register');
+  }
+
+  function showMsg(id, text, type) {
+    const el = document.getElementById(id);
+    el.textContent = text; el.className = 'msg ' + type;
+  }
+
+  function setLoading(btnId, loading) {
+    const btn = document.getElementById(btnId);
+    btn.disabled = loading;
+    btn.textContent = loading ? 'Please wait...' : (btnId === 'loginBtn' ? 'Sign In →' : 'Create Account →');
+  }
+
+  async function doLogin() {
+    const email = document.getElementById('lEmail').value.trim();
+    const pass  = document.getElementById('lPass').value;
+    if (!email || !pass) return showMsg('loginMsg', 'Please fill all fields.', 'error');
+    setLoading('loginBtn', true);
+    try {
+      await apiLogin(email, pass);
+      location.href = 'dashboard.html';
+    } catch (e) {
+      showMsg('loginMsg', e.message, 'error');
+      setLoading('loginBtn', false);
+    }
+  }
+
+  async function doRegister() {
+    const firstName = document.getElementById('rFirst').value.trim();
+    const lastName  = document.getElementById('rLast').value.trim();
+    const email     = document.getElementById('rEmail').value.trim();
+    const password  = document.getElementById('rPass').value;
+    const age       = document.getElementById('rAge').value;
+    const role      = document.getElementById('rRole').value;
+    const phone     = document.getElementById('rPhone').value.trim();
+
+    if (!firstName || !lastName || !email || !password || !age)
+      return showMsg('regMsg', 'Please fill all required fields.', 'error');
+
+    setLoading('regBtn', true);
+    try {
+      await apiRegister({ firstName, lastName, email, password, age, role, phone });
+      location.href = 'dashboard.html';
+    } catch (e) {
+      showMsg('regMsg', e.message, 'error');
+      setLoading('regBtn', false);
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    if (document.getElementById('loginTab').classList.contains('active')) doLogin();
+    else doRegister();
+  });
+</script>
+</body>
+</html>
