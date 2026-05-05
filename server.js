@@ -229,6 +229,18 @@ app.delete('/api/caregivers/:email', auth, (req, res) => {
   res.json({ success: true });
 });
 
+// ═══════════════════════════════════════════════════════════
+//  ADMIN — view all DB data (local only)
+// ═══════════════════════════════════════════════════════════
+app.get('/api/admin/data', (req, res) => {
+  const users     = dbAll('SELECT id,firstName,lastName,email,age,role,phone,createdAt FROM users');
+  const medicines = dbAll('SELECT * FROM medicines');
+  const doseLog   = dbAll('SELECT * FROM dose_log ORDER BY date DESC, scheduledTime');
+  const caregivers= dbAll('SELECT * FROM caregivers');
+  const notifPrefs= dbAll('SELECT * FROM notif_prefs');
+  res.json({ users, medicines: medicines.map(m=>({...m,times:JSON.parse(m.times)})), doseLog, caregivers, notifPrefs });
+});
+
 // ── Catch-all ─────────────────────────────────────────────────
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediRemind – DB Viewer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+
+    .topbar { background: #1e293b; padding: 16px 28px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #334155; }
+    .topbar h1 { font-size: 1.1rem; font-weight: 800; color: #38bdf8; }
+    .topbar .right { display: flex; align-items: center; gap: 12px; }
+    .badge { background: #10b981; color: #fff; padding: 4px 12px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+    .badge.red { background: #ef4444; }
+    #lastRefresh { font-size: 0.78rem; color: #64748b; }
+
+    .container { padding: 24px 28px; }
+
+    /* SUMMARY CARDS */
+    .summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 28px; }
+    .sum-card { background: #1e293b; border-radius: 12px; padding: 16px; border: 1px solid #334155; text-align: center; }
+    .sum-card .num { font-size: 2rem; font-weight: 800; }
+    .sum-card .lbl { font-size: 0.75rem; color: #64748b; margin-top: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .sum-card.blue .num { color: #38bdf8; }
+    .sum-card.green .num { color: #10b981; }
+    .sum-card.orange .num { color: #f59e0b; }
+    .sum-card.red .num { color: #ef4444; }
+    .sum-card.purple .num { color: #a78bfa; }
+
+    /* TABS */
+    .tabs { display: flex; gap: 4px; margin-bottom: 20px; background: #1e293b; padding: 6px; border-radius: 12px; width: fit-content; }
+    .tab { padding: 8px 18px; border-radius: 8px; border: none; cursor: pointer; font-size: 0.85rem; font-weight: 700; color: #64748b; background: none; transition: all 0.2s; }
+    .tab.active { background: #38bdf8; color: #0f172a; }
+    .tab:hover:not(.active) { color: #e2e8f0; }
+
+    /* TABLE */
+    .table-wrap { background: #1e293b; border-radius: 12px; border: 1px solid #334155; overflow: hidden; }
+    .table-header { padding: 14px 18px; border-bottom: 1px solid #334155; display: flex; align-items: center; justify-content: space-between; }
+    .table-header h3 { font-size: 0.9rem; font-weight: 700; color: #94a3b8; }
+    .table-header .count { font-size: 0.78rem; color: #38bdf8; font-weight: 700; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th { text-align: left; padding: 10px 14px; background: #0f172a; color: #475569; font-weight: 700; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+    td { padding: 10px 14px; border-bottom: 1px solid #1e293b; color: #cbd5e1; vertical-align: top; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #0f172a; }
+
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; }
+    .pill-green { background: #064e3b; color: #10b981; }
+    .pill-red { background: #450a0a; color: #ef4444; }
+    .pill-orange { background: #451a03; color: #f59e0b; }
+    .pill-blue { background: #0c2a4a; color: #38bdf8; }
+    .pill-gray { background: #1e293b; color: #64748b; border: 1px solid #334155; }
+
+    .empty { text-align: center; padding: 40px; color: #475569; font-size: 0.88rem; }
+
+    /* SEARCH */
+    .search-bar { display: flex; gap: 10px; margin-bottom: 16px; align-items: center; }
+    .search-bar input { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 8px 14px; color: #e2e8f0; font-size: 0.85rem; outline: none; width: 260px; }
+    .search-bar input:focus { border-color: #38bdf8; }
+    .btn { padding: 8px 16px; border-radius: 8px; border: none; cursor: pointer; font-size: 0.82rem; font-weight: 700; }
+    .btn-blue { background: #38bdf8; color: #0f172a; }
+    .btn-blue:hover { background: #0ea5e9; }
+    .btn-ghost { background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
+    .btn-ghost:hover { border-color: #38bdf8; color: #38bdf8; }
+
+    /* RAW JSON */
+    .json-box { background: #0f172a; border-radius: 10px; padding: 16px; font-family: 'Courier New', monospace; font-size: 0.78rem; color: #86efac; overflow-x: auto; max-height: 400px; overflow-y: auto; border: 1px solid #334155; }
+
+    @media (max-width: 768px) {
+      .summary { grid-template-columns: 1fr 1fr; }
+      .container { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>🗄️ MediRemind — Database Viewer</h1>
+  <div class="right">
+    <span id="statusBadge" class="badge">● Connected</span>
+    <span id="lastRefresh">–</span>
+    <button class="btn btn-blue" onclick="loadData()">🔄 Refresh</button>
+    <button class="btn btn-ghost" onclick="toggleAutoRefresh()" id="autoBtn">⏱ Auto: OFF</button>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- SUMMARY -->
+  <div class="summary">
+    <div class="sum-card blue"><div class="num" id="cntUsers">–</div><div class="lbl">👤 Users</div></div>
+    <div class="sum-card green"><div class="num" id="cntMeds">–</div><div class="lbl">💊 Medicines</div></div>
+    <div class="sum-card orange"><div class="num" id="cntLog">–</div><div class="lbl">📋 Dose Logs</div></div>
+    <div class="sum-card purple"><div class="num" id="cntCare">–</div><div class="lbl">👨‍👩‍👧 Caregivers</div></div>
+    <div class="sum-card red"><div class="num" id="cntPrefs">–</div><div class="lbl">🔔 Notif Prefs</div></div>
+  </div>
+
+  <!-- SEARCH -->
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="🔍 Search across all tables..." oninput="renderAll()" />
+    <button class="btn btn-ghost" onclick="document.getElementById('searchInput').value='';renderAll()">✕ Clear</button>
+    <button class="btn btn-ghost" onclick="showRaw()">{ } Raw JSON</button>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('users')">👤 Users</button>
+    <button class="tab" onclick="switchTab('medicines')">💊 Medicines</button>
+    <button class="tab" onclick="switchTab('doseLog')">📋 Dose Log</button>
+    <button class="tab" onclick="switchTab('caregivers')">👨‍👩‍👧 Caregivers</button>
+    <button class="tab" onclick="switchTab('notifPrefs')">🔔 Notif Prefs</button>
+  </div>
+
+  <!-- TABLE AREA -->
+  <div id="tableArea"></div>
+
+  <!-- RAW JSON -->
+  <div id="rawSection" style="display:none;margin-top:20px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <span style="font-weight:700;color:#94a3b8">Raw JSON Data</span>
+      <button class="btn btn-ghost" onclick="document.getElementById('rawSection').style.display='none'">✕ Close</button>
+    </div>
+    <pre class="json-box" id="rawJson"></pre>
+  </div>
+
+</div>
+
+<script>
+let _data = null;
+let _tab  = 'users';
+let _autoInterval = null;
+
+async function loadData() {
+  try {
+    const res = await fetch('/api/admin/data');
+    if (!res.ok) throw new Error('Server error');
+    _data = await res.json();
+
+    document.getElementById('cntUsers').textContent  = _data.users.length;
+    document.getElementById('cntMeds').textContent   = _data.medicines.length;
+    document.getElementById('cntLog').textContent    = _data.doseLog.length;
+    document.getElementById('cntCare').textContent   = _data.caregivers.length;
+    document.getElementById('cntPrefs').textContent  = _data.notifPrefs.length;
+    document.getElementById('lastRefresh').textContent = 'Last refresh: ' + new Date().toLocaleTimeString();
+    document.getElementById('statusBadge').textContent = '● Connected';
+    document.getElementById('statusBadge').className = 'badge';
+
+    renderAll();
+  } catch (e) {
+    document.getElementById('statusBadge').textContent = '● Offline';
+    document.getElementById('statusBadge').className = 'badge red';
+    document.getElementById('tableArea').innerHTML = '<div class="table-wrap"><div class="empty">⚠️ Cannot connect to server. Make sure <strong>node server.js</strong> is running.</div></div>';
+  }
+}
+
+function switchTab(tab) {
+  _tab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  renderAll();
+}
+
+function getSearch() { return document.getElementById('searchInput').value.toLowerCase(); }
+
+function filter(rows) {
+  const s = getSearch();
+  if (!s) return rows;
+  return rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(s)));
+}
+
+function renderAll() {
+  if (!_data) return;
+  const area = document.getElementById('tableArea');
+
+  if (_tab === 'users')       area.innerHTML = renderTable('👤 Users', filter(_data.users), ['id','firstName','lastName','email','age','role','phone','createdAt']);
+  if (_tab === 'medicines')   area.innerHTML = renderTable('💊 Medicines', filter(_data.medicines), ['id','userId','name','dosage','type','times','frequency','food','stock','refill','status','startDate','endDate','doctor','notes']);
+  if (_tab === 'doseLog')     area.innerHTML = renderTable('📋 Dose Log', filter(_data.doseLog), ['id','userId','medicineId','scheduledTime','date','status','recordedAt']);
+  if (_tab === 'caregivers')  area.innerHTML = renderTable('👨‍👩‍👧 Caregivers', filter(_data.caregivers), ['id','userId','caregiverEmail','addedAt']);
+  if (_tab === 'notifPrefs')  area.innerHTML = renderTable('🔔 Notification Prefs', filter(_data.notifPrefs), ['userId','sound','browser','repeat','repeatInterval']);
+}
+
+function renderTable(title, rows, cols) {
+  if (rows.length === 0) return `
+    <div class="table-wrap">
+      <div class="table-header"><h3>${title}</h3><span class="count">0 rows</span></div>
+      <div class="empty">No data found</div>
+    </div>`;
+
+  const headers = cols.map(c => `<th>${c}</th>`).join('');
+  const bodyRows = rows.map(r => {
+    const cells = cols.map(c => {
+      let val = r[c];
+      if (val === null || val === undefined) return `<td><span style="color:#475569">null</span></td>`;
+      if (c === 'status') {
+        const cls = val === 'taken' ? 'pill-green' : val === 'missed' ? 'pill-red' : val === 'active' ? 'pill-blue' : val === 'paused' ? 'pill-gray' : 'pill-orange';
+        return `<td><span class="pill ${cls}">${val}</span></td>`;
+      }
+      if (c === 'sound' || c === 'browser' || c === 'repeat') {
+        return `<td><span class="pill ${val ? 'pill-green' : 'pill-red'}">${val ? 'ON' : 'OFF'}</span></td>`;
+      }
+      if (c === 'times' && Array.isArray(val)) {
+        return `<td>${val.map(t => `<span class="pill pill-blue">${t}</span>`).join(' ')}</td>`;
+      }
+      if (c === 'password') return `<td><span style="color:#475569">••••••••</span></td>`;
+      if (c === 'id' || c === 'userId' || c === 'medicineId') {
+        return `<td><span style="color:#475569;font-size:0.72rem;font-family:monospace">${String(val).slice(0,16)}…</span></td>`;
+      }
+      return `<td title="${val}">${String(val).slice(0, 40)}${String(val).length > 40 ? '…' : ''}</td>`;
+    }).join('');
+    return `<tr>${cells}</tr>`;
+  }).join('');
+
+  return `
+    <div class="table-wrap">
+      <div class="table-header">
+        <h3>${title}</h3>
+        <span class="count">${rows.length} row${rows.length !== 1 ? 's' : ''}</span>
+      </div>
+      <div class="table-scroll">
+        <table><thead><tr>${headers}</tr></thead><tbody>${bodyRows}</tbody></table>
+      </div>
+    </div>`;
+}
+
+function showRaw() {
+  document.getElementById('rawSection').style.display = 'block';
+  document.getElementById('rawJson').textContent = JSON.stringify(_data, null, 2);
+}
+
+function toggleAutoRefresh() {
+  const btn = document.getElementById('autoBtn');
+  if (_autoInterval) {
+    clearInterval(_autoInterval);
+    _autoInterval = null;
+    btn.textContent = '⏱ Auto: OFF';
+    btn.className = 'btn btn-ghost';
+  } else {
+    _autoInterval = setInterval(loadData, 5000);
+    btn.textContent = '⏱ Auto: ON (5s)';
+    btn.className = 'btn btn-blue';
+  }
+}
+
+loadData();
+</script>
+</body>
+</html>
