@@ -7,7 +7,7 @@ const { initDB, dbAll, dbGet, dbRun } = require('./database');
 
 const app    = express();
 const PORT   = 3000;
-const SECRET = 'mediremind_jwt_secret_2024';
+const SECRET = process.env.JWT_SECRET || 'mediremind_jwt_secret_2024';
 
 app.use(cors());
 app.use(express.json());
