@@ -12,21 +12,21 @@ async function initDB() {
   const SQL = await initSqlJs();
 
   if (!IS_VERCEL && fs.existsSync(DB_PATH)) {
-    // Local: load from file
+   
     db = new SQL.Database(fs.readFileSync(DB_PATH));
   } else {
-    // Vercel / first run: start fresh in-memory
+    
     db = new SQL.Database();
   }
 
-  // Save helper — only writes to disk locally
+  
   db.save = () => {
     if (!IS_VERCEL) {
       fs.writeFileSync(DB_PATH, Buffer.from(db.export()));
     }
   };
 
-  // Create tables
+  
   db.run(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY, firstName TEXT NOT NULL, lastName TEXT NOT NULL,
@@ -61,7 +61,7 @@ async function initDB() {
   `);
   db.save();
 
-  // Seed demo user
+  
   const existing = dbGet('SELECT id FROM users WHERE email = ?', ['demo@medi.com']);
   if (!existing) {
     const hash = bcrypt.hashSync('demo123', 10);
@@ -74,7 +74,7 @@ async function initDB() {
   return db;
 }
 
-// ── Query helpers ─────────────────────────────────────────────
+
 function dbAll(sql, params = []) {
   const stmt = db.prepare(sql);
   stmt.bind(params);

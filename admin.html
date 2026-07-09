@@ -97,14 +97,14 @@
     <div class="sum-card red"><div class="num" id="cntPrefs">–</div><div class="lbl">🔔 Notif Prefs</div></div>
   </div>
 
-  <!-- SEARCH -->
+  
   <div class="search-bar">
     <input type="text" id="searchInput" placeholder="🔍 Search across all tables..." oninput="renderAll()" />
     <button class="btn btn-ghost" onclick="document.getElementById('searchInput').value='';renderAll()">✕ Clear</button>
     <button class="btn btn-ghost" onclick="showRaw()">{ } Raw JSON</button>
   </div>
 
-  <!-- TABS -->
+  
   <div class="tabs">
     <button class="tab active" onclick="switchTab('users')">👤 Users</button>
     <button class="tab" onclick="switchTab('medicines')">💊 Medicines</button>
@@ -113,10 +113,10 @@
     <button class="tab" onclick="switchTab('notifPrefs')">🔔 Notif Prefs</button>
   </div>
 
-  <!-- TABLE AREA -->
+  
   <div id="tableArea"></div>
 
-  <!-- RAW JSON -->
+  
   <div id="rawSection" style="display:none;margin-top:20px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
       <span style="font-weight:700;color:#94a3b8">Raw JSON Data</span>

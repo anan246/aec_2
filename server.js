@@ -13,7 +13,7 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname)));
 
-// ── JWT Middleware ─────────────────────────────────────────────
+
 function auth(req, res, next) {
   const token = req.headers.authorization?.split(' ')[1];
   if (!token) return res.status(401).json({ error: 'No token provided' });
@@ -21,9 +21,7 @@ function auth(req, res, next) {
   catch { res.status(401).json({ error: 'Invalid or expired token' }); }
 }
 
-// ═══════════════════════════════════════════════════════════
-//  AUTH
-// ═══════════════════════════════════════════════════════════
+
 app.post('/api/register', (req, res) => {
   const { firstName, lastName, email, password, age, role, phone } = req.body;
   if (!firstName || !lastName || !email || !password)
@@ -52,9 +50,7 @@ app.post('/api/login', (req, res) => {
   res.json({ token, user: { id: user.id, email, name: user.firstName + ' ' + user.lastName, role: user.role } });
 });
 
-// ═══════════════════════════════════════════════════════════
-//  PROFILE
-// ═══════════════════════════════════════════════════════════
+
 app.get('/api/profile', auth, (req, res) => {
   const user = dbGet('SELECT id,firstName,lastName,email,age,role,phone,emergName,emergPhone,medCond,allergies,createdAt FROM users WHERE id = ?', [req.user.id]);
   if (!user) return res.status(404).json({ error: 'User not found' });
@@ -84,9 +80,7 @@ app.delete('/api/profile', auth, (req, res) => {
   res.json({ success: true });
 });
 
-// ═══════════════════════════════════════════════════════════
-//  MEDICINES
-// ═══════════════════════════════════════════════════════════
+
 app.get('/api/medicines', auth, (req, res) => {
   const meds = dbAll('SELECT * FROM medicines WHERE userId = ? ORDER BY createdAt DESC', [req.user.id]);
   res.json(meds.map(m => ({ ...m, times: JSON.parse(m.times) })));
@@ -122,9 +116,6 @@ app.delete('/api/medicines/:id', auth, (req, res) => {
   res.json({ success: true });
 });
 
-// ═══════════════════════════════════════════════════════════
-//  DOSE LOG
-// ═══════════════════════════════════════════════════════════
 app.get('/api/log', auth, (req, res) => {
   const { date, days } = req.query;
   let rows;
@@ -208,9 +199,7 @@ app.put('/api/notif-prefs', auth, (req, res) => {
   res.json({ success: true });
 });
 
-// ═══════════════════════════════════════════════════════════
-//  CAREGIVERS
-// ═══════════════════════════════════════════════════════════
+
 app.get('/api/caregivers', auth, (req, res) => {
   res.json(dbAll('SELECT caregiverEmail, addedAt FROM caregivers WHERE userId = ?', [req.user.id]));
 });
@@ -229,9 +218,7 @@ app.delete('/api/caregivers/:email', auth, (req, res) => {
   res.json({ success: true });
 });
 
-// ═══════════════════════════════════════════════════════════
-//  ADMIN — view all DB data (local only)
-// ═══════════════════════════════════════════════════════════
+
 app.get('/api/admin/data', (req, res) => {
   const users     = dbAll('SELECT id,firstName,lastName,email,age,role,phone,createdAt FROM users');
   const medicines = dbAll('SELECT * FROM medicines');
@@ -241,10 +228,10 @@ app.get('/api/admin/data', (req, res) => {
   res.json({ users, medicines: medicines.map(m=>({...m,times:JSON.parse(m.times)})), doseLog, caregivers, notifPrefs });
 });
 
-// ── Catch-all ─────────────────────────────────────────────────
+
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
-// ── Start ─────────────────────────────────────────────────────
+
 initDB().then(() => {
   app.listen(PORT, () => {
     console.log(`\n💊 MediRemind running at http://localhost:${PORT}`);

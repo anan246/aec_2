@@ -1,6 +1,4 @@
-// ═══════════════════════════════════════════════════════════
-//  MEDICINE REMINDER SYSTEM — Frontend Core (API-backed)
-// ═══════════════════════════════════════════════════════════
+
 
 const API = 'http://localhost:3000/api';
 
@@ -167,7 +165,7 @@ function playBeep(times = 1) {
   } catch (e) {}
 }
 
-// ── Browser notification ──────────────────────────────────────
+
 function requestNotifPermission() {
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
 }
